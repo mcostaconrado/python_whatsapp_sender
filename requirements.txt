@@ -1,0 +1,25 @@
+# ============================================================================
+# WhatsApp Sender dependencies
+#
+# Prerequisites: Python 3.10+, Git signed in to GitHub (private libraries), Microsoft Edge,
+# ODBC driver for SQL Server ("ODBC Driver 18 for SQL Server" recommended).
+#
+#   python -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r requirements.txt
+#
+# Working on the libraries themselves? Use requirements-local.txt instead.
+# ============================================================================
+
+# The framework (pinned release tags)
+python-rpa-core @ git+https://github.com/mcostaconrado/python_rpa_core.git@v1.1.0
+framework-core @ git+https://github.com/mcostaconrado/framework_core.git@v2.0.0
+
+# WhatsApp Web helpers. Not in a Git repository yet: installed from the sibling folder.
+# Once it has a repository, pin a tag here like the libraries above.
+-e ../python_whatsapp_utils
+
+# Third-party libraries
+playwright==1.66.0
+pyodbc==5.5.0
+python-dotenv==1.2.4
