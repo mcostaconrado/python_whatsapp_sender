@@ -1,6 +1,6 @@
-# WhatsApp Sender (v2)
+# WhatsApp Sender
 
-Robot built from the `python_rpa_framework` template (v2): the engine is the `framework_core` library.
+Robot built from the `python_rpa_framework` template (v2): the engine is the `python_framework_core` library (package `framework_core`).
 Sends WhatsApp messages from the queue `WhatsApp_Sender`. See README.md for the files and the error table.
 **Performer only, no Dispatcher:** other robots queue messages with `whatsapp_sender_client` (the contract).
 `tools/demo_dispatcher.py` is a demo that fills a TEST_ queue, not this robot's input.

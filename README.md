@@ -1,7 +1,7 @@
 # WhatsApp Sender
 
 Robot that sends WhatsApp messages (text and/or attachments) taken from a work queue, built on
-`framework_core` (ReFramework-style engine) and `python_rpa_core` (queue and logs on Azure SQL).
+`python_framework_core` (ReFramework-style engine, package `framework_core`) and `python_rpa_core` (queue and logs on Azure SQL).
 Replaces the first Sender (v1, engine copied inside the project; retired 2026-12-22).
 
 **A Performer-only service: it has no Dispatcher.** Other robots queue the messages with the
