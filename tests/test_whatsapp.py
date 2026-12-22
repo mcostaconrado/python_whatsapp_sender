@@ -19,6 +19,37 @@ def raising(error):
     return fn
 
 
+def test_open_whatsapp_uses_the_library_with_the_profile_from_env(monkeypatch, tmp_path):
+    import whatsapp_utils.AbreWhatsApp as module
+    calls = []
+
+    def fake_abrir_whatsapp(playwright, **kwargs):
+        calls.append(kwargs)
+        return "context", "page"
+
+    monkeypatch.setattr(module, "abrir_whatsapp", fake_abrir_whatsapp)
+    result = whatsapp.open_whatsapp("pw", user_data_dir=tmp_path, profile_directory="Profile",
+                                    timeout_seconds=60, browser_timeout_seconds=30)
+    assert result == ("context", "page")
+    assert calls == [{"nome_pasta_perfil": "Profile", "timeout_global_seg": 60,
+                      "timeout_navegador_seg": 30, "user_data_dir": tmp_path}]
+
+
+def test_whatsapp_disconnected_is_a_business_exception(monkeypatch, tmp_path):
+    import whatsapp_utils.AbreWhatsApp as module
+    monkeypatch.setattr(module, "abrir_whatsapp", raising(UtilsBusinessRuleException("WhatsApp web desconectado")))
+    with pytest.raises(whatsapp.WhatsAppDisconnected, match="scan the QR code"):
+        whatsapp.open_whatsapp("pw", user_data_dir=tmp_path, profile_directory="Profile")
+    assert issubclass(whatsapp.WhatsAppDisconnected, BusinessRuleException)
+
+
+def test_library_accepts_the_profile_folder():
+    """The library version installed must have the user_data_dir parameter (whatsapp_utils >= 0.2.0)."""
+    import inspect
+    from whatsapp_utils.AbreWhatsApp import abrir_whatsapp
+    assert "user_data_dir" in inspect.signature(abrir_whatsapp).parameters
+
+
 def test_no_access_to_chat_is_a_business_exception(monkeypatch):
     import whatsapp_utils.AbreConversa as module
     monkeypatch.setattr(module, "abrir_conversa", raising(UtilsBusinessRuleException("sem acesso")))

@@ -10,7 +10,7 @@ Migrated from `Python_WhatsApp_Sender` (v1, engine copied inside the project).
 | `init_all_applications.py` | opens WhatsApp Web (persistent Edge profile) |
 | `process.py` | validates the item and sends one message |
 | `end_process.py` | logs the run summary; optionally sends a report to `REPORT_CHAT` |
-| `whatsapp.py` | `open_whatsapp`, and wrappers around `whatsapp_utils` that map its errors |
+| `whatsapp.py` | Thin wrappers around `whatsapp_utils` (open WhatsApp, open chat, send): pass the settings and map its errors |
 | `dispatcher.py` | demo dispatcher: one message per UiPath ACME work item |
 | `robot_settings.py` | this robot's `.env` settings |
 
