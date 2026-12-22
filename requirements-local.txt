@@ -3,6 +3,7 @@
 -e ../python_rpa_core
 -e ../framework_core
 -e ../python_whatsapp_utils
+-e ../python_whatsapp_sender_client
 playwright==1.66.0
 pyodbc==5.5.0
 python-dotenv==1.2.4

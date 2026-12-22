@@ -15,6 +15,9 @@
 python-rpa-core @ git+https://github.com/mcostaconrado/python_rpa_core.git@v1.1.0
 framework-core @ git+https://github.com/mcostaconrado/framework_core.git@v2.0.0
 
+# Message contract shared with the robots that queue messages (pinned release tag)
+whatsapp-sender-client @ git+https://github.com/mcostaconrado/python_whatsapp_sender_client.git@v1.0.0
+
 # WhatsApp Web helpers (pinned release tag)
 whatsapp-utils @ git+https://github.com/mcostaconrado/python_whatsapp_utils.git@v0.2.0
 

@@ -1,70 +1,44 @@
 """
 Equivalent to Process.xaml: sends ONE WhatsApp message (text and/or attachments).
 
-Payload (transaction_item.specific_content):
-    chat_name      chat or phone number to send to (required)
-    message_text   text (required when there are no attachments)
-    attachments    list of file paths (optional; relative paths are relative to the robot's folder)
-    timeout        seconds to wait for the send confirmation (optional)
-Items added by the v1 Sender use Portuguese keys (nome_conversa, mensagem_texto, anexos): still accepted.
+The queue items are written by other robots with whatsapp_sender_client (the message contract);
+this robot reads them with the same library, so both sides always agree on the format.
+Items queued before the contract existed (no "contract_version", v1 Portuguese keys) are still read.
 """
 import logging
 from dataclasses import dataclass, field
 
 import whatsapp
-from framework_core import AppContext, BusinessRuleException, QueueItem, resolve_path
+from framework_core import AppContext, BusinessRuleException, QueueItem, project_root
 from init_all_applications import SYSTEM
+from whatsapp_sender_client import InvalidMessageError, WhatsAppMessage
 
 log = logging.getLogger(__name__)
-
-# English key -> key used by the v1 Sender
-_V1_KEYS = {"chat_name": "nome_conversa", "message_text": "mensagem_texto", "attachments": "anexos"}
 
 
 @dataclass
 class Message:
+    """A message ready to send: absolute attachment paths and a definite time limit."""
     chat_name: str
     text: str = ""
     attachments: list[str] = field(default_factory=list)
     send_timeout_seconds: int = 90
 
 
-def _get(payload: dict, key: str):
-    value = payload.get(key)
-    if value is None and key in _V1_KEYS:
-        value = payload.get(_V1_KEYS[key])
-    return value
-
-
 def read_message(payload: dict, default_timeout: int = 90) -> Message:
-    """Validates the item's data. Anything wrong is a Business Exception (no retry)."""
-    chat_name = str(_get(payload, "chat_name") or "").strip()
-    if not chat_name:
-        raise BusinessRuleException("Chat name not specified")
-
-    text = _get(payload, "message_text")
-    text = "" if text is None else str(text)
-
-    attachments = _get(payload, "attachments") or []
-    if isinstance(attachments, str):
-        attachments = [attachments]
-    paths = [str(resolve_path(str(a).strip())) for a in attachments if str(a).strip()]
-    missing = [p for p in paths if not resolve_path(p).is_file()]
-    if missing:
-        raise BusinessRuleException(f"Attachment file(s) not found: {'; '.join(missing)}")
-
-    if not paths and not text.strip():
-        raise BusinessRuleException("Nothing to send: no text and no attachments")
-
-    raw_timeout = payload.get("timeout")
+    """Validates the item against the contract. Anything wrong is a Business Exception (no retry)."""
     try:
-        timeout = default_timeout if raw_timeout in (None, "") else int(float(raw_timeout))
-    except (TypeError, ValueError):
-        raise BusinessRuleException(f"Invalid timeout: {raw_timeout!r}") from None
-    if timeout <= 0:
-        raise BusinessRuleException(f"Invalid timeout: {raw_timeout!r}")
-
-    return Message(chat_name, text, paths, timeout)
+        message = WhatsAppMessage.from_payload(payload)
+        # Relative paths (old items) are relative to this robot's folder
+        message.check_attachments(project_root())
+    except InvalidMessageError as e:
+        raise BusinessRuleException(str(e)) from e
+    return Message(
+        chat_name=message.chat_name,
+        text=message.text,
+        attachments=message.resolved_attachments(project_root()),
+        send_timeout_seconds=message.timeout_seconds or default_timeout,
+    )
 
 
 def process(transaction_item: QueueItem, config: dict, apps: AppContext) -> None:

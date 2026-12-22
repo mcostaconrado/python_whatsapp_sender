@@ -1,10 +1,13 @@
 """
-WhatsApp Sender, Dispatcher (demo): reads the work items of the UiPath ACME test site and queues one
-WhatsApp message per work item. Port of the v1 tests/dispatcher_acme.py, with the login in .env.
+DEMO ONLY: fills the queue with sample messages, to test the Sender. It is NOT this robot's input.
 
-Run:  python dispatcher.py
-Settings (.env): ACME_URL, ACME_EMAIL, ACME_PASSWORD, ACME_CHAT_NAME, ACME_ATTACHMENT (optional).
-A real robot replaces get_source_data with its own source (Excel, database, API...).
+The WhatsApp Sender has no Dispatcher of its own: other robots queue their messages with
+whatsapp_sender_client (see the README). This demo plays such a robot: it reads the work items of
+the UiPath ACME test site and queues one message per work item.
+
+Run (from the robot folder):  python tools/demo_dispatcher.py
+Settings (.env): QUEUE_NAME (use a TEST_ queue), ACME_URL, ACME_EMAIL, ACME_PASSWORD,
+ACME_CHAT_NAME, ACME_ATTACHMENT (optional).
 """
 import logging
 import sys
@@ -12,11 +15,13 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from framework_core import env_optional, env_required, run_dispatcher
+from framework_core import env_optional, env_required, project_root, run_dispatcher
+from whatsapp_sender_client import WhatsAppMessage
 
 log = logging.getLogger(__name__)
 
 PAGE_TIMEOUT_MS = 30_000
+ROBOT_FOLDER = Path(__file__).resolve().parent.parent
 
 
 def get_source_data(config: dict) -> list[dict]:
@@ -51,19 +56,18 @@ def format_message(row: dict) -> str:
 
 
 def build_queue_item(row: dict) -> tuple[dict, str, int]:
-    """One message per ACME work item; the WIID is the unique reference."""
-    reference = str(row.get("WIID") or "").strip()
-    if not reference:
+    """One message per ACME work item, built with the contract; "ACME-<WIID>" is the unique reference."""
+    wiid = str(row.get("WIID") or "").strip()
+    if not wiid:
         raise ValueError("Work item without WIID")
     attachment = env_optional("ACME_ATTACHMENT")
-    payload = {
-        "chat_name": env_required("ACME_CHAT_NAME"),
-        "message_text": format_message(row),
-        "attachments": [attachment] if attachment else [],
-    }
-    return payload, reference, 1
+    message = WhatsAppMessage(
+        chat_name=env_required("ACME_CHAT_NAME"),
+        text=format_message(row),
+        attachments=[attachment] if attachment else [],
+    )
+    return message.to_payload(base_dir=project_root()), f"ACME-{wiid}", 1
 
 
 if __name__ == "__main__":
-    sys.exit(run_dispatcher(get_source_data, build_queue_item,
-                            project_root=Path(__file__).resolve().parent))
+    sys.exit(run_dispatcher(get_source_data, build_queue_item, project_root=ROBOT_FOLDER))

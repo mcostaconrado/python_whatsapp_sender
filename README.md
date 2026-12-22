@@ -4,6 +4,17 @@ Robot that sends WhatsApp messages (text and/or attachments) taken from a work q
 `framework_core` (ReFramework-style engine) and `python_rpa_core` (queue and logs on Azure SQL).
 Migrated from `Python_WhatsApp_Sender` (v1, engine copied inside the project).
 
+**A Performer-only service: it has no Dispatcher.** Other robots queue the messages with the
+`whatsapp_sender_client` library (the message contract; the Python equivalent of the UiPath WhatsApp Helper).
+
+```
+Robots that queue messages --> whatsapp_sender_client --> queue WHATSAPP_QUEUE (SQL)
+WhatsApp Sender: reads the queue with whatsapp_sender_client, sends with whatsapp_utils (WhatsApp Web)
+```
+
+A broken WhatsApp selector is fixed in `whatsapp_utils` and only the Sender is updated: the contract,
+and the robots that use it, do not change.
+
 | File | Role |
 |---|---|
 | `main.py` | Performer: `run_performer(...)` (nothing to change) |
@@ -11,17 +22,27 @@ Migrated from `Python_WhatsApp_Sender` (v1, engine copied inside the project).
 | `process.py` | validates the item and sends one message |
 | `end_process.py` | logs the run summary; optionally sends a report to `REPORT_CHAT` |
 | `whatsapp.py` | Thin wrappers around `whatsapp_utils` (open WhatsApp, open chat, send): pass the settings and map its errors |
-| `dispatcher.py` | demo dispatcher: one message per UiPath ACME work item |
+| `tools/demo_dispatcher.py` | **demo only**: queues one test message per UiPath ACME work item |
 | `robot_settings.py` | this robot's `.env` settings |
 | `login_whatsapp.py` | one-time WhatsApp Web login (scan the QR code) for the robot's profile |
 
-## Queue item payload
+## How other robots send a message
 
-```json
-{"chat_name": "Team or +55 11 91234-5678", "message_text": "Hello", "attachments": ["C:/files/a.pdf"], "timeout": 90}
+```python
+from whatsapp_sender_client import WhatsAppMessage, queue_message
+
+message = WhatsAppMessage(chat_name="Team X", text="Report ready", attachments=[r"\\server\share\report.pdf"])
+queue_message(message, reference="REPORTS-2026-12-22", queue_name=env_required("WHATSAPP_QUEUE_NAME"))
 ```
 
-Items queued by v1 (`nome_conversa`, `mensagem_texto`, `anexos`) are still accepted.
+- **reference**: unique in the queue; use a prefix per robot (`LAUDOS-12345`). The same reference is never
+  queued twice (`queue_message` returns False).
+- **attachments**: paths the Sender's machine can read. Robots on other machines must use a shared folder.
+- **priority**: lower = sent first. **timeout_seconds**: optional; default `DEFAULT_SEND_TIMEOUT_SECONDS`.
+- Robot tests check what they queued with `framework_core.testing.FakeQueue` (`queue_message(..., queue=fake)`).
+
+The payload format (contract version 1) is defined only in `whatsapp_sender_client`; items queued by the
+v1 Sender (Portuguese keys) are still read.
 
 ## Errors
 
@@ -40,7 +61,8 @@ Items queued by v1 (`nome_conversa`, `mensagem_texto`, `anexos`) are still accep
 2. `copy .env.example .env` and fill in `SQL_*`.
 3. **WhatsApp login, once:** `python login_whatsapp.py`, scan the QR code with the phone
    (WhatsApp > Linked devices > Link a device) and wait until the script closes the browser.
-4. `python main.py`. Dispatcher demo: fill in the `ACME_*` settings, then `python dispatcher.py`.
+4. `python main.py`. To fill a TEST_ queue with sample messages: fill in the `ACME_*` settings, then
+   `python tools/demo_dispatcher.py`.
 
 ## WhatsApp profile (keeping the session)
 
