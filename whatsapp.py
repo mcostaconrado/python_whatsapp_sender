@@ -25,13 +25,31 @@ class SendNotConfirmed(BusinessRuleException):
     """
 
 
+class WhatsAppProfileNotFound(FileNotFoundError):
+    """The profile folder does not exist: nobody has logged in with login_whatsapp.py yet."""
+
+
+def check_profile(user_data_dir: Path, profile_directory: str) -> None:
+    """
+    Stops with a clear message instead of letting Edge create a new, empty profile
+    (which would only show the QR code and look like a lost session).
+    """
+    profile = Path(user_data_dir) / profile_directory
+    if not profile.is_dir():
+        raise WhatsAppProfileNotFound(
+            f"WhatsApp profile not found: {profile}. Run 'python login_whatsapp.py' once and scan the "
+            f"QR code (or fix WHATSAPP_USER_DATA_DIR / WHATSAPP_PROFILE_DIRECTORY in .env).")
+
+
 def open_whatsapp(playwright, user_data_dir: Path, profile_directory: str,
                   timeout_seconds: int = 600, browser_timeout_seconds: int = 180):
     """
     Opens WhatsApp Web (whatsapp_utils.AbreWhatsApp.abrir_whatsapp) with the profile folder from .env.
-    Returns (context, page). Raises WhatsAppDisconnected (no retry) when the QR code is shown.
+    Returns (context, page). Raises WhatsAppProfileNotFound if the profile does not exist, and
+    WhatsAppDisconnected (no retry) when the QR code is shown.
     """
     from whatsapp_utils.AbreWhatsApp import abrir_whatsapp
+    check_profile(user_data_dir, profile_directory)
     try:
         return abrir_whatsapp(
             playwright,
@@ -43,7 +61,7 @@ def open_whatsapp(playwright, user_data_dir: Path, profile_directory: str,
     except Exception as e:
         if _is_utils_business_error(e):
             raise WhatsAppDisconnected(
-                "WhatsApp Web is disconnected: open the robot's profile and scan the QR code") from e
+                "WhatsApp Web is disconnected: run 'python login_whatsapp.py' and scan the QR code") from e
         raise
 
 

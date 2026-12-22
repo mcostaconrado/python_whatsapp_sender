@@ -12,6 +12,8 @@ Sends WhatsApp messages from the queue `WhatsApp_Sender`. See README.md for the 
 - **whatsapp_utils** (repo `python_whatsapp_utils`, >= 0.2.0) does all browser work, including opening
   WhatsApp (`abrir_whatsapp(..., user_data_dir=...)`). `whatsapp.py` only passes the settings and maps the
   library's `BusinessRuleException` classes. WhatsApp changes go to the library, not to this robot.
+- **WhatsApp profile:** one shared folder outside every project (`WHATSAPP_USER_DATA_DIR`, default
+  `../RPA_Profiles/WhatsApp`). Never copy it, never open it from two programs; login with `login_whatsapp.py`.
 - **Never commit** `.env`, `Resources/` (logged-in WhatsApp profile), `logs/`, `screenshots/`.
 - Settings through `robot_settings.py` / framework_core helpers; every setting also in `.env.example`.
 - Logging with `logging.getLogger(__name__)`, never `print`. Everything in English.

@@ -28,6 +28,7 @@ def test_open_whatsapp_uses_the_library_with_the_profile_from_env(monkeypatch, t
         return "context", "page"
 
     monkeypatch.setattr(module, "abrir_whatsapp", fake_abrir_whatsapp)
+    (tmp_path / "Profile").mkdir()
     result = whatsapp.open_whatsapp("pw", user_data_dir=tmp_path, profile_directory="Profile",
                                     timeout_seconds=60, browser_timeout_seconds=30)
     assert result == ("context", "page")
@@ -38,9 +39,24 @@ def test_open_whatsapp_uses_the_library_with_the_profile_from_env(monkeypatch, t
 def test_whatsapp_disconnected_is_a_business_exception(monkeypatch, tmp_path):
     import whatsapp_utils.AbreWhatsApp as module
     monkeypatch.setattr(module, "abrir_whatsapp", raising(UtilsBusinessRuleException("WhatsApp web desconectado")))
+    (tmp_path / "Profile").mkdir()
     with pytest.raises(whatsapp.WhatsAppDisconnected, match="scan the QR code"):
         whatsapp.open_whatsapp("pw", user_data_dir=tmp_path, profile_directory="Profile")
     assert issubclass(whatsapp.WhatsAppDisconnected, BusinessRuleException)
+
+
+def test_missing_profile_stops_before_opening_the_browser(monkeypatch, tmp_path):
+    """A missing folder would make Edge create an empty profile (QR code = 'lost session')."""
+    import whatsapp_utils.AbreWhatsApp as module
+    monkeypatch.setattr(module, "abrir_whatsapp", raising(AssertionError("browser must not open")))
+    with pytest.raises(whatsapp.WhatsAppProfileNotFound, match="login_whatsapp.py"):
+        whatsapp.open_whatsapp("pw", user_data_dir=tmp_path / "RPA_Profiles" / "WhatsApp",
+                               profile_directory="WhatsAppWeb_Profile")
+    assert not (tmp_path / "RPA_Profiles").exists()
+
+
+def test_library_has_the_login_helper():
+    from whatsapp_utils.AbreWhatsApp import login_whatsapp  # noqa: F401  (whatsapp_utils >= 0.2.0)
 
 
 def test_library_accepts_the_profile_folder():
